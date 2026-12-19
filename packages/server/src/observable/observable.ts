@@ -225,9 +225,10 @@ export function observableToAsyncIterable<TValue>(
     settle();
   }
 
+  // An earlier abort listener can emit before our own listener runs.
   subscription = observable.subscribe({
     next(value) {
-      if (finished) {
+      if (finished || signal.aborted) {
         return;
       }
       const promise = pending.shift();
@@ -238,7 +239,7 @@ export function observableToAsyncIterable<TValue>(
       }
     },
     error(cause) {
-      if (finished) {
+      if (finished || signal.aborted) {
         return;
       }
       error = { cause };

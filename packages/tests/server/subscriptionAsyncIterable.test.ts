@@ -316,6 +316,28 @@ test('aborting the signal ends iteration after the buffered data', async () => {
   });
 });
 
+test.each(['data', 'error'] as const)(
+  'ignores %s sent by an earlier abort listener',
+  async (event) => {
+    const ctx = createControlledClient();
+    const ac = new AbortController();
+    ac.signal.addEventListener('abort', () => {
+      if (event === 'data') {
+        ctx.emit(2);
+      } else {
+        ctx.error('late error');
+      }
+    });
+    const sub = ctx.client.onEvent.subscribe(undefined, { signal: ac.signal });
+    ctx.emit(1);
+    ac.abort();
+
+    expect(await sub.next()).toEqual({ value: 1, done: false });
+    expect(await sub.next()).toEqual({ value: undefined, done: true });
+    expect(ctx.teardown).toHaveBeenCalledOnce();
+  },
+);
+
 test('abort listeners are only added while iterating', async () => {
   const ctx = createControlledClient();
   const ac = new AbortController();
